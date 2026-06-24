@@ -287,3 +287,35 @@ body.screen-tilt {
   color: #101522;
   box-shadow: 3px 3px 0 #ffe66d;
 }
+
+#endScreen {
+    padding: 28px;
+    border: 3px solid rgba(255, 255, 255, 0.85);
+    background: rgba(10, 12, 24, 0.78);
+    box-shadow:
+      0 0 0 4px rgba(0, 0, 0, 0.35),
+      0 18px 50px rgba(0, 0, 0, 0.45);
+    text-align: center;
+}
+
+#endRank {
+    margin: 0 0 16px;
+    font-size: clamp(1.8rem, 5vw,3rem);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    text-shadow: 3px 3px 0 #ff3d81;
+}
+
+#endDetails {
+  font-size: 1.1rem;
+  line-height: 1.8;
+  color: #f7f7ff;
+  margin: 0 0 10px;
+}
+
+#endHighScore {
+  color: #ffe66d;
+  font-weight: bold;
+  font-size: 1rem;
+  margin: 0 0 20px;
+}

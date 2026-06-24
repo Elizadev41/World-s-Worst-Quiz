@@ -115,6 +115,7 @@ let totalAnswered = 0;
 let achievements = [];
 let startTime;
 let timerInterval;
+let meltdownPlayed = false;
 let achievementData = [
   {
     id: "firstMistake",
@@ -145,6 +146,21 @@ let achievementData = [
     id: "chaosMaster",
     name: "Chaos Master",
     description: "Trigger 3 chaos events."
+  },
+  {
+    id: "speedrunner",
+    name: "Speedrunner",
+    description: "Finish the quiz in under 60 seconds."
+  },
+  {
+    id: "pacifist",
+    name: "Pacifist",
+    description: "Finish the quiz with 0% rage."
+  },
+  {
+    id: "chaosmagnet",
+    name: "Chaos Magnet",
+    description: "Trigger 6 chaos events."
   }
 ];
 
@@ -157,8 +173,11 @@ function startGame() {
   wrongAnswers = 0;
   totalAnswered = 0;
   achievements = [];
+  meltdownPlayed = false;
   startTime = Date.now();
 
+  document.getElementById("endScreen").classList.add("hidden");
+  document.getElementById("game").classList.remove("hidden");
   document.getElementById("feedback").innerText = "";
   document.getElementById("score").innerText = "Score: 0";
   document.getElementById("timer").innerText = "Time: 0s";
@@ -237,13 +256,15 @@ function checkAnswer(index) {
   if (index === q.correct && isActuallyCorrect) {
     score++;
     reduceRage(5);
+    playSound("correct");
     showFeedback("Correct. Suspicious, but correct.");
   } else {
     wrongAnswers++;
     addRage(15);
+    playSound("wrong");
     showFeedback(getRageComment());
   }
-
+  
   checkAchievements();
   document.getElementById("score").innerText = "Score: " + score;
 
@@ -297,6 +318,10 @@ function updateRageMeter() {
     rageFill.style.background = "purple";
     document.body.classList.add("meltdown");
     rageText.innerText = "Rage: 100% - MELTDOWN MODE";
+    if (!meltdownPlayed) {
+      playSound("meltdown");
+      meltdownPlayed = true;
+    }
   } else if (rage >= 75) {
     rageFill.style.background = "red";
     document.body.classList.add("rage-shake");
@@ -363,6 +388,7 @@ function chaosEvent() {
 function triggerRandomChaos() {
   chaosCount++;
   checkAchievements();
+  playSound("chaos");
 
   let events = [
     fakeAchievement,
@@ -492,6 +518,10 @@ function checkAchievements() {
   if (chaosCount >= 3) {
     unlockAchievement("chaosMaster");
   }
+
+  if (chaosCount >= 6) {
+    unlockAchievement("chaosmagnet");
+  }
 }
 
 function unlockAchievement(id) {
@@ -504,6 +534,7 @@ function unlockAchievement(id) {
   let achievement = achievementData.find((item) => item.id === id);
 
   if (achievement) {
+    playSound("achievement");
     showChaosPopup("Achievement Unlocked: " + achievement.name);
   }
 
@@ -534,27 +565,101 @@ function renderAchievements() {
   });
 }
 
+function playSound(type) {
+  if (!window.AudioContext && !window.webkitAudioContext) {
+    return;
+  }
+
+  let AudioContext = window.AudioContext || window.webkitAudioContext;
+  let audioContext = new AudioContext();
+  let oscillator = audioContext.createOscillator();
+  let gain = audioContext.createGain();
+
+  let frequency = 300;
+  let duration = 0.15;
+
+  if (type === "correct") {
+    frequency = 700;
+  } else if (type === "wrong") {
+    frequency = 140;
+    duration = 0.22;
+  } else if (type === "achievement") {
+    frequency = 950;
+    duration = 0.25;
+  } else if (type === "meltdown") {
+    frequency = 80;
+    duration = 0.45;
+  } else if (type === "chaos") {
+    frequency = 260;
+  }
+
+  oscillator.frequency.value = frequency;
+  gain.gain.value = 0.06;
+
+  oscillator.connect(gain);
+  gain.connect(audioContext.destination);
+
+  oscillator.start();
+  oscillator.stop(audioContext.currentTime + duration);
+}
+
 function updateTimer() {
   let seconds = Math.floor((Date.now() - startTime) / 1000);
   document.getElementById("timer").innerText = "Time: " + seconds + "s";
 }
 
 function endGame() {
-  unlockAchievement("quizSurvivor");
   clearInterval(timerInterval);
+
+  let seconds = Math.floor((Date.now() - startTime) / 1000);
+  let totalQuestions = getTotalQuestions();
+
+  if (seconds < 60) {
+    unlockAchievement("speedrunner");
+  }
+
+  if (rage === 0) {
+    unlockAchievement("pacifist");
+  }
+
+  unlockAchievement("quizSurvivor");
+
+  let highScore = saveHighScore(score);
+  let endingRank = "World's Okayest Survivor";
+  let endingMessage = "You finished. That is not nothing, and also not much.";
+
+  if (score === totalQuestions && rage === 0) {
+    endingRank = "Certified Genius";
+    endingMessage = "You beat the quiz without losing your mind. Suspicious.";
+  } else if (rage >= 100) {
+    endingRank = "Quiz Destroyed You";
+    endingMessage = "The quiz won emotionally, spiritually, and probably legally.";
+  } else if (chaosCount >= 6) {
+    endingRank = "Chaos Survivor";
+    endingMessage = "You crawled through the nonsense and somehow remained clickable.";
+  } else if (score >= Math.ceil(totalQuestions * 0.75)) {
+    endingRank = "Lucky Guesser";
+    endingMessage = "That score looks impressive until we remember this quiz lies.";
+  } else if (seconds < 60) {
+    endingRank = "Speedy Disaster";
+    endingMessage = "Fast? Yes. Wise? The evidence is thin.";
+  }
 
   document.body.classList.remove("glitch", "rage-shake", "meltdown", "screen-flip", "screen-tilt");
   hideChaosPopup();
   hideFakeLoading();
 
   document.getElementById("title").innerText = "World's Worst Quiz";
-  document.getElementById("question").innerText = "Quiz Complete";
-  document.getElementById("answers").innerHTML = "";
-
-  document.getElementById("feedback").innerText =
-    "Final Score: " + score + " / " + getTotalQuestions() +
+  document.getElementById("game").classList.add("hidden");
+  document.getElementById("endScreen").classList.remove("hidden");
+  document.getElementById("endRank").innerText = endingRank;
+  document.getElementById("endDetails").innerText =
+    endingMessage + " Score: " + score + " / " + totalQuestions +
+    " | Time: " + seconds + "s" +
     " | Final Rage: " + rage + "%" +
     " | Chaos Events: " + chaosCount;
+  document.getElementById("endHighScore").innerText = "Best Score: " + highScore + " / " + totalQuestions;
+  playSound("achievement");
 }
 
 function getTotalQuestions() {
@@ -565,4 +670,15 @@ function getTotalQuestions() {
   });
 
   return total;
+}
+
+function saveHighScore(newScore) {
+  let savedScore = Number(localStorage.getItem("worstQuizHighScore")) || 0;
+
+  if (newScore > savedScore) {
+    localStorage.setItem("worstQuizHighScore", String(newScore));
+    return newScore;
+  }
+
+  return savedScore;
 }
